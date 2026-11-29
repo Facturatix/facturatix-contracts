@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "variables": [
+    {
+      "name": "forma_pago",
+      "source": "ticket.extracted.forma_pago",
+      "fallback_source": "user.fiscal.rfc",
+      "required": true
+    },
+    {
+      "name": "uso_cfdi",
+      "source": "ticket.cfdi_use",
+      "fallback_source": "ticket.cfdi_use",
+      "required": true
+    },
+    {
+      "name": "folio",
+      "source": "ticket.extracted.folio",
+      "fallback_source": "ticket.extracted.folio_alterno",
+      "required": false
+    }
+  ],
+  "actions": [
+    { "id": "open", "action": "goto", "url": "https://facturacion.comercio.mx/" },
+    {
+      "id": "choose-payment-form",
+      "action": "select",
+      "locator": { "strategy": "role", "role": "combobox", "name": "Forma de pago" },
+      "value": "{{forma_pago}}"
+    }
+  ],
+  "edges": [{ "from": "open", "to": "choose-payment-form" }],
+  "completion": {
+    "assertions": [{ "type": "url_matches", "pattern": "/confirmacion" }]
+  }
+}

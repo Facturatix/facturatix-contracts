@@ -141,16 +141,27 @@ public static class VariableCatalog
     /// upload, so the schema names every one exactly instead of bounding a namespace.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// <c>ticket.cfdi_use</c> is the SAT <c>c_UsoCFDI</c> code chosen at upload. Its pattern is the
     /// shape of that catalogue's codes (<c>G03</c>, <c>D10</c>, <c>CP01</c>), not its membership:
     /// which uses exist, and which of them a given tax regime may declare, change with the SAT's
     /// annexes and are validated by the service that owns the upload, not frozen into a contract
     /// version.
+    /// </para>
+    /// <para>
+    /// <c>ticket.payment_form</c> is the SAT <c>c_FormaPago</c> code (<c>04</c> credit card,
+    /// <c>28</c> debit card…) the user states when the ticket does not print it. Its pattern is the
+    /// two-digit shape of that catalogue, and it has no default: a card receipt that names only a
+    /// brand gives nothing to assume, and a wrong payment form in an issued CFDI can be undone only
+    /// by cancelling it.
+    /// </para>
     /// </remarks>
     public static readonly IReadOnlyList<TicketRequestFieldDefinition> TicketRequestFields = new[]
     {
         new TicketRequestFieldDefinition(
             RecipeSchemaV2.VariableSources.TicketCfdiUse, "^[A-Z]{1,2}[0-9]{2}$", "G03"),
+        new TicketRequestFieldDefinition(
+            RecipeSchemaV2.VariableSources.TicketPaymentForm, "^[0-9]{2}$", null),
     };
 
     private static readonly IReadOnlyDictionary<string, UserFieldDefinition> UserFieldBySource =
@@ -293,10 +304,12 @@ public sealed record UserFieldDefinition(string Source, string Support, string A
 /// <param name="Source">The canonical <c>source</c> a recipe variable declares.</param>
 /// <param name="Pattern">ECMA-262 pattern the value must match, anchored.</param>
 /// <param name="DefaultValue">
-/// What the executor resolves when the ticket carries no value, which is why every request field
-/// is always available to a required variable.
+/// What the executor resolves when the ticket carries no value, or <see langword="null"/> when
+/// there is none. With a default a field is always available to a required variable; without one a
+/// missing value stays missing, on purpose — it is for a datum the platform has no honest value to
+/// assume, such as whether a card receipt was credit or debit.
 /// </param>
-public sealed record TicketRequestFieldDefinition(string Source, string Pattern, string DefaultValue);
+public sealed record TicketRequestFieldDefinition(string Source, string Pattern, string? DefaultValue);
 
 /// <summary>Leaf names that select one normalizer.</summary>
 /// <param name="Kind">One of <see cref="VariableCatalog.ValueKinds"/>, never <c>text</c>.</param>

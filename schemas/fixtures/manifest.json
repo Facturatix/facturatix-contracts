@@ -116,6 +116,18 @@
       "expectedValid": false,
       "expectedCodes": ["variable_source_unknown"],
       "canonicalHash": "7d143afd13debcf474009335c5451dd6a1a15c5f6e63064986db1e2a74ec255e"
+    },
+    {
+      "file": "16-payment-form-fallback.json",
+      "expectedValid": true,
+      "expectedCodes": [],
+      "canonicalHash": "8803958c92b15888f4368372ac247630d0ec90482f848104f9c857b4519bdc09"
+    },
+    {
+      "file": "17-invalid-fallback-source.json",
+      "expectedValid": false,
+      "expectedCodes": ["variable_invalid", "variable_source_unknown"],
+      "canonicalHash": "2122db91ee5db73a927b5bcd776a4f1fc4654a56f9e796771fb7caf6739a8dc9"
     }
   ]
 }

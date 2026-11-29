@@ -149,12 +149,43 @@ for (const field of TICKET_REQUEST_FIELDS) {
         'as a variable source.'
     )
   }
-  if (!new RegExp(field.pattern).test(field.defaultValue)) {
+  if (field.defaultValue !== null && !new RegExp(field.pattern).test(field.defaultValue)) {
     failures.push(
       `variable catalogue: the default '${field.defaultValue}' of '${field.source}' does not ` +
         `match its own pattern ${field.pattern}.`
     )
   }
+
+  // The same source must also be accepted as a fallback_source, and anything outside the request
+  // fields must be refused as one: a fallback that read the ticket's own image would let a
+  // misreading overrule nothing and a typo resolve to nothing, so only these sources qualify.
+  const fallbackProbe = {
+    ...probe,
+    variables: [{ name: 'probe', source: 'ticket.extracted.probe', fallback_source: field.source }]
+  }
+  if (!validateRecipeDocument(JSON.stringify(fallbackProbe)).isValid) {
+    failures.push(
+      `variable catalogue: '${field.source}' is a ticket request field the validator rejects ` +
+        'as a fallback_source.'
+    )
+  }
+}
+
+const outsideFallback = {
+  schema_version: 2,
+  variables: [
+    { name: 'probe', source: 'ticket.extracted.probe', fallback_source: 'user.fiscal.rfc' }
+  ],
+  actions: [{ id: 'open', action: 'goto', url: 'https://example.mx/' }],
+  edges: [],
+  completion: { assertions: [{ type: 'url_matches', pattern: '/' }] }
+}
+if (
+  !validateRecipeDocument(JSON.stringify(outsideFallback)).codes.includes('variable_source_unknown')
+) {
+  failures.push(
+    'variable catalogue: the validator accepts a fallback_source that is not a ticket request field.'
+  )
 }
 
 if (failures.length > 0) {

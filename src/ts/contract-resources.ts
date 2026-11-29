@@ -26,7 +26,7 @@ import {
 export interface TicketRequestFieldEntry {
   source: string
   pattern: string
-  default_value: string
+  default_value: string | null
 }
 
 /**

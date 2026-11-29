@@ -152,7 +152,8 @@ export const ALL_EDGE_BRANCHES: readonly string[] = [
  * executor never has to guess where a value should have come from.
  *
  * Three namespaces — what the platform stores about the account holder and what it reads off the
- * ticket image — and one exact source outside them, {@link VARIABLE_SOURCES.TICKET_CFDI_USE}.
+ * ticket image — and the exact sources outside them that the account holder supplies with the
+ * ticket: {@link VARIABLE_SOURCES.TICKET_CFDI_USE} and {@link VARIABLE_SOURCES.TICKET_PAYMENT_FORM}.
  */
 export const VARIABLE_SOURCES = {
   USER_PREFIX: 'user.',
@@ -167,6 +168,17 @@ export const VARIABLE_SOURCES = {
    * and shown to the user as "what we read from your ticket". None of that is true of this value.
    */
   TICKET_CFDI_USE: 'ticket.cfdi_use',
+  /**
+   * The SAT payment form (`c_FormaPago`: `04` credit card, `28` debit card…) the account holder
+   * states when uploading a ticket that does not print it.
+   *
+   * An exact source for the same reason as {@link VARIABLE_SOURCES.TICKET_CFDI_USE}: a person
+   * supplies it, the vision model is never asked for it. Unlike the CFDI use it has no default —
+   * a card receipt that does not say credit or debit gives the platform nothing to assume — so it
+   * is meant as a variable's `fallback_source`: the ticket's own reading wins, and this fills the
+   * gap.
+   */
+  TICKET_PAYMENT_FORM: 'ticket.payment_form',
   USER_FISCAL_EMAIL: 'user.fiscal.email',
   USER_FISCAL_TAX_ID: 'user.fiscal.rfc'
 } as const
@@ -306,6 +318,12 @@ export interface RecipeEdge {
 export interface RecipeVariable {
   name: string
   source: string
+  /**
+   * Where the value comes from when `source` yields none: a value the account holder supplies
+   * with the ticket (see `TICKET_REQUEST_FIELDS`), never the ticket's own reading. What the ticket
+   * says always wins; the fallback fills a gap and never overrules it.
+   */
+  fallback_source?: string
   required?: boolean
   pattern?: string
   description?: string

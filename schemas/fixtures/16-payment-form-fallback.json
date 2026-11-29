@@ -1,0 +1,45 @@
+{
+  "schema_version": 2,
+  "variables": [
+    { "name": "rfc", "source": "user.fiscal.rfc", "required": true },
+    {
+      "name": "forma_pago",
+      "source": "ticket.extracted.forma_pago",
+      "fallback_source": "ticket.payment_form",
+      "required": true
+    }
+  ],
+  "actions": [
+    { "id": "open", "action": "goto", "url": "https://facturacion.comercio.mx/" },
+    {
+      "id": "type-rfc",
+      "action": "fill",
+      "locator": { "strategy": "role", "role": "textbox", "name": "RFC" },
+      "value": "{{rfc}}"
+    },
+    {
+      "id": "choose-payment-form",
+      "action": "select",
+      "locator": { "strategy": "role", "role": "combobox", "name": "Forma de pago" },
+      "value": "{{forma_pago}}",
+      "options": [
+        { "value": "04", "label": "Tarjeta de crédito" },
+        { "value": "05", "label": "Monedero electrónico" },
+        { "value": "28", "label": "Tarjeta de débito" }
+      ]
+    },
+    {
+      "id": "submit",
+      "action": "click",
+      "locator": { "strategy": "role", "role": "button", "name": "Facturar" }
+    }
+  ],
+  "edges": [
+    { "from": "open", "to": "type-rfc" },
+    { "from": "type-rfc", "to": "choose-payment-form" },
+    { "from": "choose-payment-form", "to": "submit" }
+  ],
+  "completion": {
+    "assertions": [{ "type": "url_matches", "pattern": "/confirmacion" }]
+  }
+}
