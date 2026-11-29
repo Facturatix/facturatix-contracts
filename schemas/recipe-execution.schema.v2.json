@@ -45,14 +45,15 @@
     "condition-known: an action condition must use a declared condition type; an unknown type invalidates the recipe (fail-closed at validation, never at execution).",
     "assertion-shape: selector_text assertions require locator + contains; url_matches assertions require pattern.",
     "delivery-binding-resolvable: when delivery.mode is portal_email, destination_binding must equal the source of a declared variable.",
-    "select-option-values-unique: within one select action's options, no two options share a value; a value that named two labels could not be mapped back to either."
+    "select-option-values-unique: within one select action's options, no two options share a value; a value that named two labels could not be mapped back to either.",
+    "variable-fallback-is-request-field: a variable's fallback_source must be a ticket request field of the variable catalogue (a value the account holder supplies with the ticket) and must differ from the variable's source."
   ],
 
   "$defs": {
     "variableSource": {
-      "description": "Canonical origin of a variable value. Three namespaces — what the platform stores about the account holder (user.*, user.fiscal.*) and what it reads off the ticket image (ticket.extracted.*) — plus the one value the account holder supplies with the ticket: ticket.cfdi_use, the CFDI use chosen at upload. Nothing else exists.",
+      "description": "Canonical origin of a variable value. Three namespaces — what the platform stores about the account holder (user.*, user.fiscal.*) and what it reads off the ticket image (ticket.extracted.*) — plus the values the account holder supplies with the ticket, each named exactly: ticket.cfdi_use, the CFDI use chosen at upload, and ticket.payment_form, the SAT payment form (c_FormaPago) the user states when the ticket does not print it. Nothing else exists.",
       "type": "string",
-      "pattern": "^(user\\.fiscal\\.[a-z][a-z0-9_]*|user\\.[a-z][a-z0-9_]*|ticket\\.extracted\\.[a-z][a-z0-9_]*|ticket\\.cfdi_use)$"
+      "pattern": "^(user\\.fiscal\\.[a-z][a-z0-9_]*|user\\.[a-z][a-z0-9_]*|ticket\\.extracted\\.[a-z][a-z0-9_]*|ticket\\.cfdi_use|ticket\\.payment_form)$"
     },
 
     "variable": {
@@ -66,6 +67,10 @@
           "pattern": "^[a-z][a-z0-9_]*$"
         },
         "source": { "$ref": "#/$defs/variableSource" },
+        "fallback_source": {
+          "description": "Where the value comes from when source yields none. Only a value the account holder supplies with the ticket (a ticket request field of the variable catalogue) may be a fallback, and it must differ from source. What the ticket itself says always wins: the fallback is read only when source resolves to nothing, so a user can fill a gap but never overrule the ticket.",
+          "$ref": "#/$defs/variableSource"
+        },
         "required": { "type": "boolean", "default": false },
         "pattern": {
           "description": "ECMA-262 regular expression the resolved value must match.",

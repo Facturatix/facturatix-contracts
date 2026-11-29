@@ -28,7 +28,7 @@ public static class RecipeSchemaV2Validator
         new Regex("^[a-z][a-z0-9_]*$", RegexOptions.CultureInvariant);
 
     private static readonly Regex VariableSourcePattern = new Regex(
-        @"^(user\.fiscal\.[a-z][a-z0-9_]*|user\.[a-z][a-z0-9_]*|ticket\.extracted\.[a-z][a-z0-9_]*|ticket\.cfdi_use)$",
+        @"^(user\.fiscal\.[a-z][a-z0-9_]*|user\.[a-z][a-z0-9_]*|ticket\.extracted\.[a-z][a-z0-9_]*|ticket\.cfdi_use|ticket\.payment_form)$",
         RegexOptions.CultureInvariant);
 
     /// <summary>Matches <c>{{ name }}</c> placeholders inside action values and urls.</summary>
@@ -183,7 +183,9 @@ public static class RecipeSchemaV2Validator
 
             RejectUnknownProperties(
                 variable,
-                new HashSet<string>(new[] { "name", "source", "required", "pattern", "description" }, StringComparer.Ordinal),
+                new HashSet<string>(
+                    new[] { "name", "source", "fallback_source", "required", "pattern", "description" },
+                    StringComparer.Ordinal),
                 path,
                 issues);
 
@@ -206,11 +208,30 @@ public static class RecipeSchemaV2Validator
             {
                 issues.Add(new RecipeValidationIssue(
                     Codes.VariableSourceUnknown, path + ".source",
-                    "A variable source must be under user.*, user.fiscal.* or ticket.extracted.*, or be ticket.cfdi_use."));
+                    "A variable source must be under user.*, user.fiscal.* or ticket.extracted.*, or be ticket.cfdi_use or ticket.payment_form."));
             }
             else
             {
                 catalog.Sources.Add(source);
+            }
+
+            if (variable.TryGetProperty("fallback_source", out _))
+            {
+                var fallback = ReadString(variable, "fallback_source");
+                if (fallback == null ||
+                    !VariableSourcePattern.IsMatch(fallback) ||
+                    Facturatix.Contracts.Recipes.VariableCatalog.FindTicketRequestField(fallback) == null)
+                {
+                    issues.Add(new RecipeValidationIssue(
+                        Codes.VariableSourceUnknown, path + ".fallback_source",
+                        "A fallback_source must be a value the account holder supplies with the ticket: ticket.cfdi_use or ticket.payment_form."));
+                }
+                else if (string.Equals(fallback, source, StringComparison.Ordinal))
+                {
+                    issues.Add(new RecipeValidationIssue(
+                        Codes.VariableInvalid, path + ".fallback_source",
+                        "A fallback_source must differ from the variable source."));
+                }
             }
 
             if (variable.TryGetProperty("required", out var required) &&

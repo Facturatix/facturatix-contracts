@@ -20,7 +20,7 @@ and both implementations of the validator must reproduce the same verdict on it.
 | Namespace / module                          | Contents                                                                                                                                   |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
 | `schemas/recipe-execution.schema.v2.json`   | The recipe execution contract v2 (JSON Schema 2020-12) plus the semantic rules it cannot express                                           |
-| `schemas/fixtures/`                         | 19 fixtures and a generated manifest with each one's verdict and canonical hash                                                            |
+| `schemas/fixtures/`                         | 21 fixtures and a generated manifest with each one's verdict and canonical hash                                                            |
 | `Facturatix.Contracts.Recipes`              | `RecipeSchemaV2`, `RecipeSchemaV2Validator`, `RecipeCanonicalJson`, `RecipeContractResources`                                              |
 | `Facturatix.Contracts.Errors`               | `ApiErrorCodes` — the machine-readable `code` carried by every API `ProblemDetails`                                                        |
 | `Facturatix.Contracts.Tickets` / `.Recipes` | Ticket and recipe-version lifecycle status constants, rejection reasons, execution channels, pilot consent codes and pilot abandon reasons |
@@ -80,10 +80,14 @@ wait, wait_selector`. `dialog_accept`, `dialog_dismiss`, `popup`, `custom`, `upl
    the portal's real choices. The executor still selects exactly `value`.
 8. **A variable's `source` is one of three namespaces or one exact name.** `user.*` and
    `user.fiscal.*` are what the platform stores about the account holder, `ticket.extracted.*` is
-   what it reads off the ticket image, and `ticket.cfdi_use` is the CFDI use the account holder
-   chose when uploading the ticket. That last one is not under `ticket.extracted.` on purpose: it
-   is a choice a person made, not something printed on the ticket, so the vision model is never
-   asked for it.
+   what it reads off the ticket image, and `ticket.cfdi_use` and `ticket.payment_form` are values
+   the account holder supplies when uploading the ticket (the CFDI use, and the SAT payment form
+   when the ticket does not print it). Those two are not under `ticket.extracted.` on purpose:
+   they are choices a person made, not something printed on the ticket, so the vision model is
+   never asked for them.
+9. **`fallback_source` fills a gap, never overrules a reading.** A variable may name a second
+   source, which must be one of those user-supplied ticket values and must differ from `source`;
+   it is read only when `source` yields nothing.
 
 ## Canonical hash
 
@@ -231,6 +235,28 @@ dotnet run --project tools/generate-manifest -- schemas/fixtures
 - **MINOR** — new optional contract fields, new error codes
 - **MAJOR** — renaming or removing anything a consumer branches on
 
+**2.9.0** adds the variable source `ticket.payment_form`
+(`VARIABLE_SOURCES.TICKET_PAYMENT_FORM` / `RecipeSchemaV2.VariableSources.TicketPaymentForm`) and
+the variable property `fallback_source`. A card receipt does not always say whether the card was
+credit or debit: a Bodega Aurrera ticket printed `TARJETA:Mastercard` and nothing else, and the
+Walmart portal will not move past its payment screen without one of `04` credit card or `28`
+debit card chosen. Nothing on that ticket says which, the vision model is told not to guess, and a
+default would be wrong for every card of the other kind — an issued CFDI carrying the wrong payment
+form can be undone only by cancelling it. The one party who knows is the account holder.
+
+`ticket.payment_form` is the SAT `c_FormaPago` code the user states when uploading, in
+`ticket_request_fields` beside `ticket.cfdi_use` but with `"default_value": null`: unlike the CFDI
+use it has no value to assume, so a missing one stays missing (`TicketRequestFieldDefinition.
+DefaultValue` and `defaultValue` become nullable). It is meant for a variable's `fallback_source`:
+`{ "name": "forma_pago", "source": "ticket.extracted.forma_pago", "fallback_source":
+"ticket.payment_form" }` reads what the ticket prints and, only when that yields nothing, what the
+user stated. What the ticket says always wins — the fallback fills a gap and never overrules a
+reading — and a recipe that declares none behaves exactly as before. Only a ticket request field
+may be a fallback (`variable-fallback-is-request-field`); anything else is
+`variable_source_unknown`, and a fallback equal to the variable's own source is `variable_invalid`.
+MINOR because it is additive: no existing document changes meaning and no canonical hash moves.
+Two fixtures join the corpus (21), a recipe using the fallback and one with three invalid ones.
+
 **2.8.0** adds the error code `fiscal_data_required`
 (`API_ERROR_CODES.FISCAL_DATA_REQUIRED` / `ApiErrorCodes.FiscalDataRequired`) and moves
 `user.fiscal.email` from `optional` to `always` in the variable catalogue. Both are one decision.
@@ -286,7 +312,7 @@ leaves open. The `variableSource` pattern bounds only the namespace, so `user.fi
 `user.nombre` are valid documents that publish, reach a worker, resolve to nothing and fail the
 ticket with `variable_missing` — for a typo three validation layers accepted. The catalogue closes
 `user.*` as a set (every value the platform stores, each marked `bindable` or `stored_only`, and
-`always` or `optional`), and closes the *vocabulary* of `ticket.extracted.*` without closing its
+`always` or `optional`), and closes the _vocabulary_ of `ticket.extracted.*` without closing its
 membership: a recipe may ask the vision model for any field a portal needs, but only the catalogued
 leaf names carry a normalizer, and that distinction decides whether an amount arrives as `1234.50`
 or as `$ 1,234.50`. MINOR because it is additive: no existing document changes meaning and no

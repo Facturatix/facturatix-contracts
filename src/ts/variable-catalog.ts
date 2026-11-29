@@ -249,12 +249,14 @@ export interface TicketRequestFieldDefinition {
    */
   readonly pattern: string
   /**
-   * What the executor resolves when the ticket carries no value.
+   * What the executor resolves when the ticket carries no value, or `null` when there is none.
    *
-   * It is why every field here is always available to a required variable: a ticket uploaded by a
+   * With a default, a field is always available to a required variable: a ticket uploaded by a
    * client that sent nothing still resolves, to the same value every client shows as its default.
+   * Without one (`null`) a missing value stays missing, on purpose: it is for a datum the platform
+   * has no honest value to assume, such as whether a card receipt was credit or debit.
    */
-  readonly defaultValue: string
+  readonly defaultValue: string | null
 }
 
 /**
@@ -264,9 +266,15 @@ export interface TicketRequestFieldDefinition {
  * that catalogue's codes (`G03`, `D10`, `CP01`), not its membership: which uses exist, and which
  * of them a given tax regime may declare, change with the SAT's annexes and are validated by the
  * service that owns the upload, not frozen into a contract version.
+ *
+ * `ticket.payment_form` is the SAT `c_FormaPago` code (`04` credit card, `28` debit card…) the user
+ * states when the ticket does not print it. Its pattern is the two-digit shape of that catalogue,
+ * and it has no default: a card receipt that names only a brand gives nothing to assume, and a
+ * wrong payment form in an issued CFDI can be undone only by cancelling it.
  */
 export const TICKET_REQUEST_FIELDS: readonly TicketRequestFieldDefinition[] = [
-  { source: 'ticket.cfdi_use', pattern: '^[A-Z]{1,2}[0-9]{2}$', defaultValue: 'G03' }
+  { source: 'ticket.cfdi_use', pattern: '^[A-Z]{1,2}[0-9]{2}$', defaultValue: 'G03' },
+  { source: 'ticket.payment_form', pattern: '^[0-9]{2}$', defaultValue: null }
 ] as const
 
 /** The request fields keyed by source, for an O(1) lookup. */

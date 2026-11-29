@@ -141,7 +141,8 @@ public static class RecipeSchemaV2
     /// </summary>
     /// <remarks>
     /// Three namespaces — what the platform stores about the account holder and what it reads off
-    /// the ticket image — and one exact source outside them, <see cref="TicketCfdiUse"/>.
+    /// the ticket image — and the exact sources outside them that the account holder supplies with
+    /// the ticket: <see cref="TicketCfdiUse"/> and <see cref="TicketPaymentForm"/>.
     /// </remarks>
     public static class VariableSources
     {
@@ -166,6 +167,19 @@ public static class RecipeSchemaV2
         /// this value.
         /// </remarks>
         public const string TicketCfdiUse = "ticket.cfdi_use";
+
+        /// <summary>
+        /// The SAT payment form (<c>c_FormaPago</c>: <c>04</c> credit card, <c>28</c> debit card…)
+        /// the account holder states when uploading a ticket that does not print it.
+        /// </summary>
+        /// <remarks>
+        /// An exact source for the same reason as <see cref="TicketCfdiUse"/>: a person supplies
+        /// it, the vision model is never asked for it. Unlike the CFDI use it has no default — a
+        /// card receipt that does not say credit or debit gives the platform nothing to assume —
+        /// so it is meant as a variable's <c>fallback_source</c>: the ticket's own reading wins,
+        /// and this fills the gap.
+        /// </remarks>
+        public const string TicketPaymentForm = "ticket.payment_form";
 
         /// <summary>The e-mail address a portal delivers the invoice to.</summary>
         public const string UserFiscalEmail = "user.fiscal.email";

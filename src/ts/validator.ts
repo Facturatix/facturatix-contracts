@@ -34,6 +34,7 @@ import {
   SELECT_OPTIONS,
   VALIDATION_CODES as CODES
 } from './recipe-schema-v2.js'
+import { findTicketRequestField } from './variable-catalog.js'
 
 /** A single reason a recipe document was rejected. */
 export interface RecipeValidationIssue {
@@ -59,7 +60,7 @@ export interface RecipeValidationResult {
 
 const VARIABLE_NAME_PATTERN = /^[a-z][a-z0-9_]*$/
 const VARIABLE_SOURCE_PATTERN =
-  /^(user\.fiscal\.[a-z][a-z0-9_]*|user\.[a-z][a-z0-9_]*|ticket\.extracted\.[a-z][a-z0-9_]*|ticket\.cfdi_use)$/
+  /^(user\.fiscal\.[a-z][a-z0-9_]*|user\.[a-z][a-z0-9_]*|ticket\.extracted\.[a-z][a-z0-9_]*|ticket\.cfdi_use|ticket\.payment_form)$/
 const PLACEHOLDER_PATTERN = /\{\{\s*([A-Za-z0-9_.]+)\s*\}\}/g
 
 const COMMON_ACTION_PROPERTIES = [
@@ -198,7 +199,7 @@ function validateVariables(
 
     rejectUnknownProperties(
       entry,
-      ['name', 'source', 'required', 'pattern', 'description'],
+      ['name', 'source', 'fallback_source', 'required', 'pattern', 'description'],
       path,
       issues
     )
@@ -230,11 +231,36 @@ function validateVariables(
         issue(
           CODES.VARIABLE_SOURCE_UNKNOWN,
           `${path}.source`,
-          'A variable source must be under user.*, user.fiscal.* or ticket.extracted.*, or be ticket.cfdi_use.'
+          'A variable source must be under user.*, user.fiscal.* or ticket.extracted.*, or be ticket.cfdi_use or ticket.payment_form.'
         )
       )
     } else {
       catalog.sources.add(source)
+    }
+
+    if ('fallback_source' in entry) {
+      const fallback = readString(entry, 'fallback_source')
+      if (
+        fallback === null ||
+        !VARIABLE_SOURCE_PATTERN.test(fallback) ||
+        findTicketRequestField(fallback) === null
+      ) {
+        issues.push(
+          issue(
+            CODES.VARIABLE_SOURCE_UNKNOWN,
+            `${path}.fallback_source`,
+            'A fallback_source must be a value the account holder supplies with the ticket: ticket.cfdi_use or ticket.payment_form.'
+          )
+        )
+      } else if (fallback === source) {
+        issues.push(
+          issue(
+            CODES.VARIABLE_INVALID,
+            `${path}.fallback_source`,
+            'A fallback_source must differ from the variable source.'
+          )
+        )
+      }
     }
 
     if ('required' in entry && typeof entry.required !== 'boolean') {
