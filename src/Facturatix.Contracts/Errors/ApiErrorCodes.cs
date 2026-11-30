@@ -147,6 +147,14 @@ public static class ApiErrorCodes
     /// </remarks>
     public const string FiscalDataRequired = "fiscal_data_required";
 
+    /// <summary>
+    /// The CFDI use asked for a ticket is one the account's tax regime cannot declare. The portal
+    /// would not offer it and the ticket would stop after the purchase was claimed, so the upload
+    /// was refused before anything was stored and does not count against the plan. The recovery is
+    /// to pick a use from the list the regime allows.
+    /// </summary>
+    public const string CfdiUseNotAllowedForRegime = "cfdi_use_not_allowed_for_regime";
+
     /// <summary>No screenshot exists for that step index.</summary>
     public const string StepScreenshotNotFound = "step_screenshot_not_found";
 
@@ -242,7 +250,8 @@ public static class ApiErrorCodes
         PilotMemberAmbiguous, PilotMemberNotFound, PromotionBlockedNoDecidedTickets,
         PromotionBlockedUnresolvedPortalAttempts,
         TicketNotFound, InvalidImageFormat, ImageTooLarge, TicketImageNotFound, NotOwner,
-        TicketNotDeletable, QuotaExceeded, FiscalDataRequired, StepScreenshotNotFound,
+        TicketNotDeletable, QuotaExceeded, FiscalDataRequired, CfdiUseNotAllowedForRegime,
+        StepScreenshotNotFound,
         ConfirmationNotFound,
         TicketNotUnderReview, TicketAlreadyInvoiced, TicketPortalVerdictRequired,
         TicketPortalVerdictForbidsFail,

@@ -45,17 +45,39 @@
     ]
   },
   "ticket_request_fields": {
-    "$comment": "Values the account holder supplies WITH the ticket, as opposed to values read off its image. A closed set: each is a column the API writes at upload, so a source outside it cannot resolve. 'pattern' is the shape the value must have before it may reach a portal — it is typed into a third party's form, so it is validated where it enters and again where it is used. 'default_value' is what the executor resolves when the ticket carries none; a field with a default is available to a required variable, and one whose default_value is null has none: a missing value stays missing, because inventing one would put a guess into a fiscal document.",
+    "$comment": "Values the account holder supplies WITH the ticket, as opposed to values read off its image. A closed set: each is a column the API writes at upload, so a source outside it cannot resolve. 'pattern' is the shape the value must have before it may reach a portal — it is typed into a third party's form, so it is validated where it enters and again where it is used. 'default_value' is what the executor resolves when the ticket carries none; a field with a default is available to a required variable, and one whose default_value is null has none: a missing value stays missing, because inventing one would put a guess into a fiscal document. 'values_by_tax_regime' narrows a field's values by the user's tax regime (the SAT c_RegimenFiscal code) and is null when the field is not narrowed; a regime outside the map is not restricted either. For ticket.cfdi_use it lists the uses a purchase can carry for each regime, observed on the invoicing portal of Walmart de Mexico (GetCatalogoUsoCfdi, 2026-11-29). It is narrower than the SAT's c_UsoCFDI annex on purpose: uses for payroll (CN01), payments (CP01) or returns are not the use of a purchase ticket. The SAT annex remains the authority.",
     "fields": [
       {
         "source": "ticket.cfdi_use",
         "pattern": "^[A-Z]{1,2}[0-9]{2}$",
-        "default_value": "G03"
+        "default_value": "G03",
+        "values_by_tax_regime": {
+          "601": ["G01", "G02", "G03", "I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "S01"],
+          "603": ["G01", "G02", "G03", "I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "S01"],
+          "605": ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "S01"],
+          "606": ["G01", "G02", "G03", "I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "S01"],
+          "607": ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "S01"],
+          "608": ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "S01"],
+          "610": ["S01"],
+          "611": ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "S01"],
+          "612": ["G01", "G02", "G03", "I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "S01"],
+          "614": ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "S01"],
+          "615": ["D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "S01"],
+          "616": ["S01"],
+          "620": ["G01", "G02", "G03", "I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "S01"],
+          "621": ["G01", "G02", "G03", "I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "S01"],
+          "622": ["G01", "G02", "G03", "I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "S01"],
+          "623": ["G01", "G02", "G03", "I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "S01"],
+          "624": ["G01", "G02", "G03", "I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "S01"],
+          "625": ["G01", "G02", "G03", "I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10", "S01"],
+          "626": ["G01", "G02", "G03", "I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08", "S01"]
+        }
       },
       {
         "source": "ticket.payment_form",
         "pattern": "^[0-9]{2}$",
-        "default_value": null
+        "default_value": null,
+        "values_by_tax_regime": null
       }
     ]
   }
