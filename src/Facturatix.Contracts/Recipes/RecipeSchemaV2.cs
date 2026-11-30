@@ -85,9 +85,21 @@ public static class RecipeSchemaV2
         public const string ElementAbsent = "element_absent";
         public const string UrlMatches = "url_matches";
 
+        /// <summary>
+        /// The named variable resolved to a value for this ticket. It asks a question about the
+        /// DATA, not the page: whether the user's profile (or the ticket) gave the variable a
+        /// value. That is what lets a recipe fill a field only some profiles carry — a street, an
+        /// interior number — without every ticket whose user lacks it failing with an unresolved
+        /// placeholder, which is what binding an optional variable did before.
+        /// </summary>
+        public const string VariablePresent = "variable_present";
+
+        /// <summary>The named variable has no value for this ticket; the counterpart of <see cref="VariablePresent"/>.</summary>
+        public const string VariableAbsent = "variable_absent";
+
         public static readonly IReadOnlyList<string> All = new[]
         {
-            ElementExists, ElementAbsent, UrlMatches
+            ElementExists, ElementAbsent, UrlMatches, VariablePresent, VariableAbsent
         };
     }
 

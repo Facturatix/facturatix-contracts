@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "variables": [{ "name": "rfc", "source": "user.fiscal.rfc", "required": true }],
+  "actions": [
+    { "id": "open", "action": "goto", "url": "https://facturacion.comercio.mx/" },
+    {
+      "id": "type-street",
+      "action": "fill",
+      "locator": { "strategy": "label", "value": "Calle" },
+      "value": "{{rfc}}",
+      "condition": { "type": "variable_present", "variable": "calle" }
+    }
+  ],
+  "edges": [
+    { "from": "open", "to": "type-street" }
+  ],
+  "completion": {
+    "assertions": [{ "type": "url_matches", "pattern": "/confirmacion" }]
+  }
+}

@@ -330,7 +330,7 @@ public static class RecipeSchemaV2Validator
             // The node is registered before the verb is checked so that an unrecognised verb
             // reports only itself. Skipping registration would make every edge touching the action
             // look dangling, burying the one issue the author has to fix under derived noise.
-            var isConditional = ValidateCondition(action, path, issues);
+            var isConditional = ValidateCondition(action, path, variables, issues);
             var isOptional = action.TryGetProperty("optional", out var optional) &&
                              optional.ValueKind == JsonValueKind.True;
 
@@ -653,7 +653,7 @@ public static class RecipeSchemaV2Validator
 
     /// <returns>True when the action declares a condition, whether or not it validated.</returns>
     private static bool ValidateCondition(
-        JsonElement action, string path, List<RecipeValidationIssue> issues)
+        JsonElement action, string path, VariableCatalog variables, List<RecipeValidationIssue> issues)
     {
         if (!action.TryGetProperty("condition", out var condition)) return false;
 
@@ -675,6 +675,37 @@ public static class RecipeSchemaV2Validator
                 Codes.ConditionTypeUnknown, conditionPath + ".type",
                 "'" + (type ?? "<missing>") + "' is not a known condition type (" +
                 string.Join(", ", RecipeSchemaV2.ConditionTypes.All) + ")."));
+            return true;
+        }
+
+        if (type == RecipeSchemaV2.ConditionTypes.VariablePresent ||
+            type == RecipeSchemaV2.ConditionTypes.VariableAbsent)
+        {
+            // A question about the data, not the page: no locator and no timeout, because nothing
+            // is waited for. An unknown property is rejected like everywhere else, so a locator
+            // typed here by habit is an error instead of a condition that silently ignores half of
+            // what it says.
+            RejectUnknownProperties(
+                condition,
+                new HashSet<string>(new[] { "type", "variable" }, StringComparer.Ordinal),
+                conditionPath,
+                issues);
+
+            var variable = ReadString(condition, "variable");
+            if (variable == null || !VariableNamePattern.IsMatch(variable))
+            {
+                issues.Add(new RecipeValidationIssue(
+                    Codes.ConditionFieldMissing, conditionPath + ".variable",
+                    "A '" + type + "' condition requires the name of a declared variable."));
+            }
+            else if (!variables.Names.Contains(variable))
+            {
+                issues.Add(new RecipeValidationIssue(
+                    Codes.VariableReferenceUnknown, conditionPath + ".variable",
+                    "The condition asks about variable '" + variable +
+                    "', which the recipe does not declare."));
+            }
+
             return true;
         }
 

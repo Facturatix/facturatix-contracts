@@ -43,6 +43,7 @@
     "no-orphan-required: every action with optional=false is reachable from the root.",
     "branch-requires-condition: edges with branch 'true' or 'false' may only leave an action that declares a condition, and a conditional action must not use the 'next' branch.",
     "condition-known: an action condition must use a declared condition type; an unknown type invalidates the recipe (fail-closed at validation, never at execution).",
+    "condition-variable-declared: a variable_present / variable_absent condition must name a variable the recipe declares (variable_reference_unknown otherwise); it takes no locator and no timeout, because it asks about the data and waits for nothing.",
     "assertion-shape: selector_text assertions require locator + contains; url_matches assertions require pattern.",
     "delivery-binding-resolvable: when delivery.mode is portal_email, destination_binding must equal the source of a declared variable.",
     "select-option-values-unique: within one select action's options, no two options share a value; a value that named two labels could not be mapped back to either.",
@@ -139,7 +140,13 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": ["element_exists", "element_absent", "url_matches"]
+          "enum": [
+            "element_exists",
+            "element_absent",
+            "url_matches",
+            "variable_present",
+            "variable_absent"
+          ]
         },
         "check_timeout_ms": { "type": "integer", "minimum": 0, "maximum": 120000 }
       },
@@ -159,6 +166,23 @@
           "then": {
             "required": ["pattern"],
             "properties": { "pattern": { "type": "string", "minLength": 1 } }
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "enum": ["variable_present", "variable_absent"] } },
+            "required": ["type"]
+          },
+          "then": {
+            "required": ["variable"],
+            "properties": {
+              "variable": {
+                "description": "Name of a declared variable. The condition asks whether it resolved to a value for this ticket: a question about the data, not the page.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "check_timeout_ms": false
+            }
           }
         }
       ]

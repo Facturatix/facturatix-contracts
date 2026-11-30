@@ -89,13 +89,26 @@ export const VALUE_BASED_LOCATOR_STRATEGIES: readonly string[] = [
 export const CONDITION_TYPES = {
   ELEMENT_EXISTS: 'element_exists',
   ELEMENT_ABSENT: 'element_absent',
-  URL_MATCHES: 'url_matches'
+  URL_MATCHES: 'url_matches',
+  /**
+   * The named variable resolved to a value for this ticket.
+   *
+   * It asks a question about the DATA, not the page: whether the user's profile (or the ticket)
+   * gave the variable a value. That is what lets a recipe fill a field only the profiles that have
+   * it carry — a street, an interior number — without every ticket whose user lacks it failing
+   * with an unresolved placeholder, which is what binding an optional variable did before.
+   */
+  VARIABLE_PRESENT: 'variable_present',
+  /** The named variable has no value for this ticket. The counterpart of `variable_present`. */
+  VARIABLE_ABSENT: 'variable_absent'
 } as const
 
 export const ALL_CONDITION_TYPES: readonly string[] = [
   CONDITION_TYPES.ELEMENT_EXISTS,
   CONDITION_TYPES.ELEMENT_ABSENT,
-  CONDITION_TYPES.URL_MATCHES
+  CONDITION_TYPES.URL_MATCHES,
+  CONDITION_TYPES.VARIABLE_PRESENT,
+  CONDITION_TYPES.VARIABLE_ABSENT
 ]
 
 /** Terminal evidence the portal must show for a ticket to reach `completed`. */
@@ -273,6 +286,8 @@ export interface RecipeCondition {
   type: string
   locator?: RecipeLocator
   pattern?: string
+  /** The declared variable a `variable_present` / `variable_absent` condition asks about. */
+  variable?: string
   check_timeout_ms?: number
 }
 

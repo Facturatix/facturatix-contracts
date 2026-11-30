@@ -1,0 +1,46 @@
+{
+  "schema_version": 2,
+  "variables": [
+    { "name": "rfc", "source": "user.fiscal.rfc", "required": true },
+    { "name": "calle", "source": "user.fiscal.street", "required": false },
+    { "name": "numero_interior", "source": "user.fiscal.interior_number", "required": false }
+  ],
+  "actions": [
+    { "id": "open", "action": "goto", "url": "https://facturacion.comercio.mx/" },
+    {
+      "id": "type-rfc",
+      "action": "fill",
+      "locator": { "strategy": "role", "role": "textbox", "name": "RFC" },
+      "value": "{{rfc}}"
+    },
+    {
+      "id": "type-street",
+      "action": "fill",
+      "locator": { "strategy": "label", "value": "Calle" },
+      "value": "{{calle}}",
+      "condition": { "type": "variable_present", "variable": "calle" }
+    },
+    {
+      "id": "tick-no-interior-number",
+      "action": "click",
+      "locator": { "strategy": "label", "value": "Sin número interior" },
+      "condition": { "type": "variable_absent", "variable": "numero_interior" }
+    },
+    {
+      "id": "submit",
+      "action": "click",
+      "locator": { "strategy": "role", "role": "button", "name": "Generar" }
+    }
+  ],
+  "edges": [
+    { "from": "open", "to": "type-rfc" },
+    { "from": "type-rfc", "to": "type-street" },
+    { "from": "type-street", "to": "tick-no-interior-number", "branch": "true" },
+    { "from": "type-street", "to": "tick-no-interior-number", "branch": "false" },
+    { "from": "tick-no-interior-number", "to": "submit", "branch": "true" },
+    { "from": "tick-no-interior-number", "to": "submit", "branch": "false" }
+  ],
+  "completion": {
+    "assertions": [{ "type": "url_matches", "pattern": "/confirmacion" }]
+  }
+}
