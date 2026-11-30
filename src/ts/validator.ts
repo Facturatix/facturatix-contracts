@@ -340,7 +340,7 @@ function validateActions(
     // The node is registered before the verb is checked so that an unrecognised verb reports only
     // itself. Skipping registration would make every edge touching the action look dangling,
     // burying the one issue the author has to fix under derived noise.
-    const isConditional = validateCondition(entry, path, issues)
+    const isConditional = validateCondition(entry, path, variables, issues)
     const isOptional = entry.optional === true
 
     if (id !== null && id.length > 0) {
@@ -670,6 +670,7 @@ function validateLocator(locator: unknown, path: string, issues: RecipeValidatio
 function validateCondition(
   action: Record<string, unknown>,
   path: string,
+  variables: VariableCatalog,
   issues: RecipeValidationIssue[]
 ): boolean {
   if (!('condition' in action)) return false
@@ -695,6 +696,34 @@ function validateCondition(
         `'${type ?? '<missing>'}' is not a known condition type (${ALL_CONDITION_TYPES.join(', ')}).`
       )
     )
+    return true
+  }
+
+  if (type === CONDITION_TYPES.VARIABLE_PRESENT || type === CONDITION_TYPES.VARIABLE_ABSENT) {
+    // A question about the data, not the page: no locator and no timeout, because nothing is waited
+    // for. An unknown property is rejected like everywhere else, so a locator typed here by habit
+    // is an error instead of a condition that silently ignores half of what it says.
+    rejectUnknownProperties(condition, ['type', 'variable'], conditionPath, issues)
+
+    const variable = readString(condition, 'variable')
+    if (variable === null || !VARIABLE_NAME_PATTERN.test(variable)) {
+      issues.push(
+        issue(
+          CODES.CONDITION_FIELD_MISSING,
+          `${conditionPath}.variable`,
+          `A '${type}' condition requires the name of a declared variable.`
+        )
+      )
+    } else if (!variables.names.has(variable)) {
+      issues.push(
+        issue(
+          CODES.VARIABLE_REFERENCE_UNKNOWN,
+          `${conditionPath}.variable`,
+          `The condition asks about variable '${variable}', which the recipe does not declare.`
+        )
+      )
+    }
+
     return true
   }
 

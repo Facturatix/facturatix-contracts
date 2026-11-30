@@ -88,6 +88,14 @@ wait, wait_selector`. `dialog_accept`, `dialog_dismiss`, `popup`, `custom`, `upl
 9. **`fallback_source` fills a gap, never overrules a reading.** A variable may name a second
    source, which must be one of those user-supplied ticket values and must differ from `source`;
    it is read only when `source` yields nothing.
+10. **A condition may ask about the data, not only the page.** `variable_present` and
+    `variable_absent` take the name of a declared variable (`{ "type": "variable_present",
+"variable": "calle" }`) and ask whether it resolved to a value for this ticket. They take no
+    locator and no timeout, because nothing is waited for, and a variable the recipe does not
+    declare is `variable_reference_unknown`. This is how a recipe fills a field only some profiles
+    carry — a street, an interior number — and ticks «sin número» for the rest: binding an optional
+    variable inside a fill, without the gate, fails every ticket whose profile lacks it with an
+    unresolved placeholder.
 
 ## Canonical hash
 
@@ -234,6 +242,17 @@ dotnet run --project tools/generate-manifest -- schemas/fixtures
 - **PATCH** — new constants, clarified messages
 - **MINOR** — new optional contract fields, new error codes
 - **MAJOR** — renaming or removing anything a consumer branches on
+
+**2.11.0** adds the condition types `variable_present` and `variable_absent`
+(`CONDITION_TYPES.VARIABLE_PRESENT` / `VARIABLE_ABSENT`, `RecipeSchemaV2.ConditionTypes.
+VariablePresent` / `VariableAbsent`) and the condition property `variable`. Until now a condition
+could only look at the page, so a recipe could not say «fill the street if the account holder has
+one»: the placeholder of an optional variable that resolves to nothing fails the whole ticket. A
+gated action runs when the condition holds and is skipped when it does not, and both outcomes leave
+through a `true` and a `false` edge as with any other condition. MINOR because it is additive: an
+older consumer rejects a recipe that uses the new types (unknown means invalid), which is why a
+recipe adopts them only once the Generator that runs it understands them, and no existing document
+changes meaning or hash.
 
 **2.10.0** narrows a request field's values by the user's tax regime. The variable catalogue's
 `ticket_request_fields` entries gain `values_by_tax_regime` (`TicketRequestFieldDefinition.

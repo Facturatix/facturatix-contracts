@@ -128,6 +128,24 @@
       "expectedValid": false,
       "expectedCodes": ["variable_invalid", "variable_source_unknown"],
       "canonicalHash": "2122db91ee5db73a927b5bcd776a4f1fc4654a56f9e796771fb7caf6739a8dc9"
+    },
+    {
+      "file": "18-variable-present-condition.json",
+      "expectedValid": true,
+      "expectedCodes": [],
+      "canonicalHash": "cbd44418d9b1814e64d1af9cc21b380b543878342bd49ead0e969e54ed0c442e"
+    },
+    {
+      "file": "18a-invalid-variable-condition-undeclared.json",
+      "expectedValid": false,
+      "expectedCodes": ["variable_reference_unknown"],
+      "canonicalHash": "75ebc680337e4c58f0847b82588501711cc3615a5060dc8634a0f3437a3e9134"
+    },
+    {
+      "file": "18b-invalid-variable-condition-shape.json",
+      "expectedValid": false,
+      "expectedCodes": ["condition_field_missing", "unknown_property"],
+      "canonicalHash": "ae2da86892cf99366b170260fa146f139fa5e55acb05f66003dc58d0bba2a004"
     }
   ]
 }
