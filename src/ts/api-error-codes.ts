@@ -80,6 +80,13 @@ export const API_ERROR_CODES = {
    * same, and a client that wants to say which part is missing already holds the profile.
    */
   FISCAL_DATA_REQUIRED: 'fiscal_data_required',
+  /**
+   * The CFDI use asked for a ticket is one the account's tax regime cannot declare (see
+   * `valuesByTaxRegime` of `ticket.cfdi_use`): the portal would not offer it and the ticket would
+   * stop after the purchase was claimed. The upload was refused before anything was stored, so it
+   * does not count against the plan. The recovery is to pick a use from the list the regime allows.
+   */
+  CFDI_USE_NOT_ALLOWED_FOR_REGIME: 'cfdi_use_not_allowed_for_regime',
   STEP_SCREENSHOT_NOT_FOUND: 'step_screenshot_not_found',
   CONFIRMATION_NOT_FOUND: 'confirmation_not_found',
   TICKET_NOT_UNDER_REVIEW: 'ticket_not_under_review',

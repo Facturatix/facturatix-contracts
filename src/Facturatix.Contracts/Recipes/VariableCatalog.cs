@@ -135,6 +135,59 @@ public static class VariableCatalog
     /// </summary>
     public const string TicketDefaultValueKind = ValueKinds.Text;
 
+    // The CFDI uses a purchase can carry, grouped the way the tax regimes take them. Declared before
+    // TicketRequestFields, which reads them while it is being built.
+    private static readonly string[] CfdiUsesGeneral =
+        { "G01", "G02", "G03", "I01", "I02", "I03", "I04", "I05", "I06", "I07", "I08" };
+
+    private static readonly string[] CfdiUsesDeductions =
+        { "D01", "D02", "D03", "D04", "D05", "D06", "D07", "D08", "D09", "D10" };
+
+    private const string CfdiUseNoFiscalEffects = "S01";
+
+    private static readonly string[] CfdiUsesGeneralAndNone =
+        CfdiUsesGeneral.Append(CfdiUseNoFiscalEffects).ToArray();
+
+    private static readonly string[] CfdiUsesDeductionsAndNone =
+        CfdiUsesDeductions.Append(CfdiUseNoFiscalEffects).ToArray();
+
+    private static readonly string[] CfdiUsesAll =
+        CfdiUsesGeneral.Concat(CfdiUsesDeductions).Append(CfdiUseNoFiscalEffects).ToArray();
+
+    /// <summary>
+    /// The CFDI uses a purchase can carry for each tax regime, in the artefact's order.
+    /// </summary>
+    /// <remarks>
+    /// Observed on the invoicing portal of Walmart de México (<c>GetCatalogoUsoCfdi</c>) for each
+    /// regime on 2026-11-29, and narrower than the SAT's <c>c_UsoCFDI</c> annex on purpose: payroll
+    /// (<c>CN01</c>), payments (<c>CP01</c>) and returns are not the use of a purchase ticket. The
+    /// SAT's annex remains the authority. <c>scripts/verify-contract-parity.mjs</c> holds the
+    /// TypeScript mirror against the artefact entry for entry.
+    /// </remarks>
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> CfdiUsesByTaxRegime =
+        new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
+        {
+            ["601"] = CfdiUsesGeneralAndNone,
+            ["603"] = CfdiUsesGeneralAndNone,
+            ["605"] = CfdiUsesDeductionsAndNone,
+            ["606"] = CfdiUsesAll,
+            ["607"] = CfdiUsesDeductionsAndNone,
+            ["608"] = CfdiUsesDeductionsAndNone,
+            ["610"] = new[] { CfdiUseNoFiscalEffects },
+            ["611"] = CfdiUsesDeductionsAndNone,
+            ["612"] = CfdiUsesAll,
+            ["614"] = CfdiUsesDeductionsAndNone,
+            ["615"] = CfdiUsesDeductionsAndNone,
+            ["616"] = new[] { CfdiUseNoFiscalEffects },
+            ["620"] = CfdiUsesGeneralAndNone,
+            ["621"] = CfdiUsesGeneralAndNone,
+            ["622"] = CfdiUsesGeneralAndNone,
+            ["623"] = CfdiUsesGeneralAndNone,
+            ["624"] = CfdiUsesGeneralAndNone,
+            ["625"] = CfdiUsesAll,
+            ["626"] = CfdiUsesGeneralAndNone,
+        };
+
     /// <summary>
     /// Every value the account holder supplies WITH a ticket, in the order the artefact lists
     /// them. A closed set, and the schema closes it too: each is a column the API writes at
@@ -143,10 +196,10 @@ public static class VariableCatalog
     /// <remarks>
     /// <para>
     /// <c>ticket.cfdi_use</c> is the SAT <c>c_UsoCFDI</c> code chosen at upload. Its pattern is the
-    /// shape of that catalogue's codes (<c>G03</c>, <c>D10</c>, <c>CP01</c>), not its membership:
-    /// which uses exist, and which of them a given tax regime may declare, change with the SAT's
-    /// annexes and are validated by the service that owns the upload, not frozen into a contract
-    /// version.
+    /// shape of that catalogue's codes (<c>G03</c>, <c>D10</c>, <c>S01</c>), not its membership;
+    /// which of them a given tax regime may declare is <see cref="TicketRequestFieldDefinition.
+    /// ValuesByTaxRegime"/>, narrower than the SAT's annex because payroll, payments and returns
+    /// are not the use of a purchase ticket.
     /// </para>
     /// <para>
     /// <c>ticket.payment_form</c> is the SAT <c>c_FormaPago</c> code (<c>04</c> credit card,
@@ -159,7 +212,8 @@ public static class VariableCatalog
     public static readonly IReadOnlyList<TicketRequestFieldDefinition> TicketRequestFields = new[]
     {
         new TicketRequestFieldDefinition(
-            RecipeSchemaV2.VariableSources.TicketCfdiUse, "^[A-Z]{1,2}[0-9]{2}$", "G03"),
+            RecipeSchemaV2.VariableSources.TicketCfdiUse, "^[A-Z]{1,2}[0-9]{2}$", "G03",
+            CfdiUsesByTaxRegime),
         new TicketRequestFieldDefinition(
             RecipeSchemaV2.VariableSources.TicketPaymentForm, "^[0-9]{2}$", null),
     };
@@ -258,6 +312,48 @@ public static class VariableCatalog
     }
 
     /// <summary>
+    /// The values a request field may take for a tax regime, or <see langword="null"/> when none is
+    /// restricted. O(1).
+    /// </summary>
+    /// <param name="source">A ticket request source, e.g. <c>ticket.cfdi_use</c>.</param>
+    /// <param name="taxRegime">The user's SAT <c>c_RegimenFiscal</c> code, e.g. <c>605</c>.</param>
+    /// <returns>
+    /// The allowed values in catalogue order, or <see langword="null"/> when the source is not a
+    /// request field, the field is not narrowed by regime, or the regime is not one the table lists.
+    /// </returns>
+    public static IReadOnlyList<string>? TicketRequestValuesForTaxRegime(
+        string? source, string? taxRegime)
+    {
+        var field = FindTicketRequestField(source);
+        if (field?.ValuesByTaxRegime is null || taxRegime is null)
+        {
+            return null;
+        }
+
+        return field.ValuesByTaxRegime.TryGetValue(taxRegime, out var allowed) ? allowed : null;
+    }
+
+    /// <summary>
+    /// Whether a tax regime may use a value of a request field. O(k) in the values listed for the
+    /// regime.
+    /// </summary>
+    /// <param name="source">A ticket request source, e.g. <c>ticket.cfdi_use</c>.</param>
+    /// <param name="value">The value to check, e.g. <c>G03</c>.</param>
+    /// <param name="taxRegime">The user's SAT <c>c_RegimenFiscal</c> code, e.g. <c>605</c>.</param>
+    /// <remarks>
+    /// Only a value the table lists as refused for that regime is <see langword="false"/>: a field
+    /// that is not narrowed, an unlisted regime, or an unknown regime allows everything, because the
+    /// table says what is known to be refused and never that what it omits is allowed. The shape of
+    /// the value is a separate check, <see cref="IsValidTicketRequestValue"/>.
+    /// </remarks>
+    public static bool IsTicketRequestValueAllowedForTaxRegime(
+        string? source, string? value, string? taxRegime)
+    {
+        var allowed = TicketRequestValuesForTaxRegime(source, taxRegime);
+        return allowed is null || (value is not null && allowed.Contains(value));
+    }
+
+    /// <summary>
     /// What the platform will do to the value read for a ticket source. O(1).
     /// </summary>
     /// <param name="source">A <c>ticket.extracted.*</c> source, or its bare leaf.</param>
@@ -309,7 +405,18 @@ public sealed record UserFieldDefinition(string Source, string Support, string A
 /// missing value stays missing, on purpose — it is for a datum the platform has no honest value to
 /// assume, such as whether a card receipt was credit or debit.
 /// </param>
-public sealed record TicketRequestFieldDefinition(string Source, string Pattern, string? DefaultValue);
+/// <param name="ValuesByTaxRegime">
+/// The values the field may take for each tax regime (the SAT <c>c_RegimenFiscal</c> code), or
+/// <see langword="null"/> when the field is not narrowed by regime. A regime that is not a key is
+/// not restricted either: the table says what is known to be refused, never that an unlisted regime
+/// is. The platform checks it where the value enters (the API, at upload) and a client uses it to
+/// offer only values that will be accepted.
+/// </param>
+public sealed record TicketRequestFieldDefinition(
+    string Source,
+    string Pattern,
+    string? DefaultValue,
+    IReadOnlyDictionary<string, IReadOnlyList<string>>? ValuesByTaxRegime = null);
 
 /// <summary>Leaf names that select one normalizer.</summary>
 /// <param name="Kind">One of <see cref="VariableCatalog.ValueKinds"/>, never <c>text</c>.</param>

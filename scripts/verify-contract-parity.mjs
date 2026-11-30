@@ -118,10 +118,15 @@ if (catalog.ticket_fields.default_value_kind !== TICKET_DEFAULT_VALUE_KIND) {
 }
 
 const artefactRequestFields = JSON.stringify(
-  catalog.ticket_request_fields.fields.map((f) => [f.source, f.pattern, f.default_value])
+  catalog.ticket_request_fields.fields.map((f) => [
+    f.source,
+    f.pattern,
+    f.default_value,
+    f.values_by_tax_regime
+  ])
 )
 const mirrorRequestFields = JSON.stringify(
-  TICKET_REQUEST_FIELDS.map((f) => [f.source, f.pattern, f.defaultValue])
+  TICKET_REQUEST_FIELDS.map((f) => [f.source, f.pattern, f.defaultValue, f.valuesByTaxRegime])
 )
 if (artefactRequestFields !== mirrorRequestFields) {
   failures.push(
@@ -168,6 +173,30 @@ for (const field of TICKET_REQUEST_FIELDS) {
       `variable catalogue: '${field.source}' is a ticket request field the validator rejects ` +
         'as a fallback_source.'
     )
+  }
+
+  // A value the table lists must have the shape the field's own pattern requires, or the table
+  // would offer a user something the API rejects at upload. A regime key must be a three-digit SAT
+  // c_RegimenFiscal code, and a regime must not list a value twice.
+  for (const [regime, values] of Object.entries(field.valuesByTaxRegime ?? {})) {
+    if (!/^[0-9]{3}$/.test(regime)) {
+      failures.push(
+        `variable catalogue: '${field.source}' narrows by '${regime}', which is not a regime code.`
+      )
+    }
+    if (new Set(values).size !== values.length) {
+      failures.push(
+        `variable catalogue: '${field.source}' lists a value twice for regime ${regime}.`
+      )
+    }
+    for (const value of values) {
+      if (!new RegExp(field.pattern).test(value)) {
+        failures.push(
+          `variable catalogue: '${value}' listed for regime ${regime} does not match the ` +
+            `pattern ${field.pattern} of '${field.source}'.`
+        )
+      }
+    }
   }
 }
 

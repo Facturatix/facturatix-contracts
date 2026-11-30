@@ -257,15 +257,105 @@ export interface TicketRequestFieldDefinition {
    * has no honest value to assume, such as whether a card receipt was credit or debit.
    */
   readonly defaultValue: string | null
+  /**
+   * The values this field may take for each tax regime (the SAT `c_RegimenFiscal` code), or `null`
+   * when the field is not narrowed by regime.
+   *
+   * A regime that is not a key is not restricted either: the table says what is known to be
+   * refused, never that an unlisted regime is. The platform checks it where the value enters (the
+   * API, at upload) and a client uses it to offer only values that will be accepted.
+   */
+  readonly valuesByTaxRegime: Readonly<Record<string, readonly string[]>> | null
+}
+
+/** Uses of CFDI that a purchase made by a business or a person with business income can carry. */
+const CFDI_USES_GENERAL: readonly string[] = [
+  'G01',
+  'G02',
+  'G03',
+  'I01',
+  'I02',
+  'I03',
+  'I04',
+  'I05',
+  'I06',
+  'I07',
+  'I08'
+]
+
+/** Personal deductions (the `D` codes), which only taxpayers who can deduct them may declare. */
+const CFDI_USES_DEDUCTIONS: readonly string[] = [
+  'D01',
+  'D02',
+  'D03',
+  'D04',
+  'D05',
+  'D06',
+  'D07',
+  'D08',
+  'D09',
+  'D10'
+]
+
+/** The use every regime accepts: an invoice with no tax effect. */
+const CFDI_USE_NO_FISCAL_EFFECTS = 'S01'
+
+/** Regimes that take the general uses and S01. */
+const CFDI_USES_GENERAL_AND_NONE: readonly string[] = [
+  ...CFDI_USES_GENERAL,
+  CFDI_USE_NO_FISCAL_EFFECTS
+]
+
+/** Regimes that take the personal deductions and S01. */
+const CFDI_USES_DEDUCTIONS_AND_NONE: readonly string[] = [
+  ...CFDI_USES_DEDUCTIONS,
+  CFDI_USE_NO_FISCAL_EFFECTS
+]
+
+/** Regimes that take everything a purchase can carry. */
+const CFDI_USES_ALL: readonly string[] = [
+  ...CFDI_USES_GENERAL,
+  ...CFDI_USES_DEDUCTIONS,
+  CFDI_USE_NO_FISCAL_EFFECTS
+]
+
+/**
+ * The CFDI uses a purchase can carry for each tax regime, in the artefact's order.
+ *
+ * Observed on the invoicing portal of Walmart de México (`GetCatalogoUsoCfdi`) for each regime on
+ * 2026-11-29, and narrower than the SAT's `c_UsoCFDI` annex on purpose: payroll (`CN01`), payments
+ * (`CP01`) and returns are not the use of a purchase ticket. The SAT's annex remains the authority.
+ * `scripts/verify-contract-parity.mjs` holds this table against the artefact entry for entry.
+ */
+const CFDI_USES_BY_TAX_REGIME: Readonly<Record<string, readonly string[]>> = {
+  '601': CFDI_USES_GENERAL_AND_NONE,
+  '603': CFDI_USES_GENERAL_AND_NONE,
+  '605': CFDI_USES_DEDUCTIONS_AND_NONE,
+  '606': CFDI_USES_ALL,
+  '607': CFDI_USES_DEDUCTIONS_AND_NONE,
+  '608': CFDI_USES_DEDUCTIONS_AND_NONE,
+  '610': [CFDI_USE_NO_FISCAL_EFFECTS],
+  '611': CFDI_USES_DEDUCTIONS_AND_NONE,
+  '612': CFDI_USES_ALL,
+  '614': CFDI_USES_DEDUCTIONS_AND_NONE,
+  '615': CFDI_USES_DEDUCTIONS_AND_NONE,
+  '616': [CFDI_USE_NO_FISCAL_EFFECTS],
+  '620': CFDI_USES_GENERAL_AND_NONE,
+  '621': CFDI_USES_GENERAL_AND_NONE,
+  '622': CFDI_USES_GENERAL_AND_NONE,
+  '623': CFDI_USES_GENERAL_AND_NONE,
+  '624': CFDI_USES_GENERAL_AND_NONE,
+  '625': CFDI_USES_ALL,
+  '626': CFDI_USES_GENERAL_AND_NONE
 }
 
 /**
  * Every value the account holder supplies with a ticket, in the order the artefact lists them.
  *
  * `ticket.cfdi_use` is the SAT `c_UsoCFDI` code chosen at upload. Its pattern is the shape of
- * that catalogue's codes (`G03`, `D10`, `CP01`), not its membership: which uses exist, and which
- * of them a given tax regime may declare, change with the SAT's annexes and are validated by the
- * service that owns the upload, not frozen into a contract version.
+ * that catalogue's codes (`G03`, `D10`, `S01`), not its membership; which of them a given tax
+ * regime may declare is `valuesByTaxRegime`, narrower than the SAT's annex because payroll,
+ * payments and returns are not the use of a purchase ticket.
  *
  * `ticket.payment_form` is the SAT `c_FormaPago` code (`04` credit card, `28` debit card…) the user
  * states when the ticket does not print it. Its pattern is the two-digit shape of that catalogue,
@@ -273,8 +363,18 @@ export interface TicketRequestFieldDefinition {
  * wrong payment form in an issued CFDI can be undone only by cancelling it.
  */
 export const TICKET_REQUEST_FIELDS: readonly TicketRequestFieldDefinition[] = [
-  { source: 'ticket.cfdi_use', pattern: '^[A-Z]{1,2}[0-9]{2}$', defaultValue: 'G03' },
-  { source: 'ticket.payment_form', pattern: '^[0-9]{2}$', defaultValue: null }
+  {
+    source: 'ticket.cfdi_use',
+    pattern: '^[A-Z]{1,2}[0-9]{2}$',
+    defaultValue: 'G03',
+    valuesByTaxRegime: CFDI_USES_BY_TAX_REGIME
+  },
+  {
+    source: 'ticket.payment_form',
+    pattern: '^[0-9]{2}$',
+    defaultValue: null,
+    valuesByTaxRegime: null
+  }
 ] as const
 
 /** The request fields keyed by source, for an O(1) lookup. */
@@ -317,6 +417,50 @@ export function isValidTicketRequestValue(
   const field = findTicketRequestField(source)
   if (field === null || value === null || value === undefined) return false
   return new RegExp(field.pattern).test(value)
+}
+
+/**
+ * The values a request field may take for a tax regime, or `null` when none is restricted.
+ *
+ * Complexity: O(1).
+ *
+ * @param source - A ticket request source, e.g. `ticket.cfdi_use`.
+ * @param taxRegime - The user's SAT `c_RegimenFiscal` code, e.g. `605`.
+ * @returns The allowed values in catalogue order, or `null` when the source is not a request field,
+ *   the field is not narrowed by regime, or the regime is not one the table lists.
+ */
+export function ticketRequestValuesForTaxRegime(
+  source: string | null | undefined,
+  taxRegime: string | null | undefined
+): readonly string[] | null {
+  const table = findTicketRequestField(source)?.valuesByTaxRegime
+  if (table === null || table === undefined) return null
+  if (taxRegime === null || taxRegime === undefined) return null
+  return Object.hasOwn(table, taxRegime) ? table[taxRegime] : null
+}
+
+/**
+ * Whether a tax regime may use a value of a request field.
+ *
+ * Only a value the table lists as refused for that regime is `false`: a field that is not narrowed,
+ * an unlisted regime, or an unknown regime allows everything, because the table says what is known
+ * to be refused and never that what it omits is allowed. The shape of the value is a separate
+ * check, {@link isValidTicketRequestValue}.
+ *
+ * Complexity: O(k) in the values listed for the regime.
+ *
+ * @param source - A ticket request source, e.g. `ticket.cfdi_use`.
+ * @param value - The value to check, e.g. `G03`.
+ * @param taxRegime - The user's SAT `c_RegimenFiscal` code, e.g. `605`.
+ */
+export function isTicketRequestValueAllowedForTaxRegime(
+  source: string | null | undefined,
+  value: string | null | undefined,
+  taxRegime: string | null | undefined
+): boolean {
+  const allowed = ticketRequestValuesForTaxRegime(source, taxRegime)
+  if (allowed === null) return true
+  return value !== null && value !== undefined && allowed.includes(value)
 }
 
 // ── artefact identity ─────────────────────────────────────────────────────────────────────────

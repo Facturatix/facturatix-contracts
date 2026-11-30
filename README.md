@@ -235,6 +235,24 @@ dotnet run --project tools/generate-manifest -- schemas/fixtures
 - **MINOR** — new optional contract fields, new error codes
 - **MAJOR** — renaming or removing anything a consumer branches on
 
+**2.10.0** narrows a request field's values by the user's tax regime. The variable catalogue's
+`ticket_request_fields` entries gain `values_by_tax_regime` (`TicketRequestFieldDefinition.
+valuesByTaxRegime`), a map from a SAT `c_RegimenFiscal` code to the values the field may take, or
+`null` for a field that is not narrowed. For `ticket.cfdi_use` it is the list of uses a purchase can
+carry for each of the 19 regimes: a salaried employee (605) can declare `D01`–`D10` and `S01` but
+not `G03`, the web-app's preselected default, and a ticket uploaded with it stopped inside the
+merchant's portal, after the purchase had been claimed, because the portal does not offer it. The
+list was observed on the invoicing portal of Walmart de México (`GetCatalogoUsoCfdi`) on 2026-11-29
+and is narrower than the SAT's `c_UsoCFDI` annex on purpose — payroll `CN01`, payments `CP01` and
+returns are not the use of a purchase ticket — so the SAT's annex remains the authority. A regime
+outside the map is not restricted either: the table says what is known to be refused, never that
+what it omits is allowed. `ticketRequestValuesForTaxRegime` and
+`isTicketRequestValueAllowedForTaxRegime` (`VariableCatalog.TicketRequestValuesForTaxRegime` and
+`IsTicketRequestValueAllowedForTaxRegime`) read it. It also adds the API error code
+`cfdi_use_not_allowed_for_regime` (`API_ERROR_CODES.CFDI_USE_NOT_ALLOWED_FOR_REGIME`) for the upload
+the API refuses on that ground. MINOR because it is additive: no existing document changes meaning
+and no canonical hash moves.
+
 **2.9.0** adds the variable source `ticket.payment_form`
 (`VARIABLE_SOURCES.TICKET_PAYMENT_FORM` / `RecipeSchemaV2.VariableSources.TicketPaymentForm`) and
 the variable property `fallback_source`. A card receipt does not always say whether the card was

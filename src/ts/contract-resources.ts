@@ -27,6 +27,7 @@ export interface TicketRequestFieldEntry {
   source: string
   pattern: string
   default_value: string | null
+  values_by_tax_regime: Record<string, string[]> | null
 }
 
 /**
